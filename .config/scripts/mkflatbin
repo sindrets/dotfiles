@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+
+set -eo pipefail
+
+BIN_NAME="mkflatbin"
+
+temp=$(
+  getopt -o 'hf' \
+    --long 'help,force' \
+    -n "$BIN_NAME" \
+    -- "$@"
+)
+
+if [ $? -ne 0 ]; then
+  exit 1
+fi
+
+eval set -- "$temp"
+unset temp
+
+function usage() {
+  cat <<-EOF
+		USAGE:
+		  $BIN_NAME [OPTIONS...] <APP> [BIN_NAME]
+
+		OPTIONS:
+		  -f, --force
+		      Replace any existing file in the install location.
+		  -h, --help
+		      Display this help message.
+
+		APP is the application ID of an installed flatpak package
+		(e.g. "org.gnome.Calculator"). BIN_NAME is the name of the wrapper
+		executable to create; it defaults to the app's last ID component,
+		lowercased. If BIN_NAME contains a '/', it is treated as a full
+		path and the wrapper is written there instead of the default bin
+		directory (/usr/local/bin when run as root, otherwise ~/.local/bin).
+EOF
+}
+
+force=false
+
+while true; do
+  case "$1" in
+  '-f' | '--force')
+    force=true
+    shift
+    continue
+    ;;
+  '-h' | '--help')
+    usage
+    exit 0
+    ;;
+  '--')
+    shift
+    break
+    ;;
+  *)
+    echo "Internal error" >&2
+    exit 1
+    ;;
+  esac
+done
+
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+  usage >&2
+  exit 1
+fi
+
+app="$1"
+bin_name="${2:-}"
+
+if ! flatpak info "$app" >/dev/null 2>&1; then
+  echo "Error: '$app' is not an installed flatpak application." >&2
+  exit 1
+fi
+
+if [ -z "$bin_name" ]; then
+  bin_name="${app##*.}"
+  bin_name="$(echo "$bin_name" | tr '[:upper:]' '[:lower:]')"
+fi
+
+if [[ "$bin_name" == */* ]]; then
+  dst_path="$bin_name"
+else
+  if [ "$(id -u)" = "0" ]; then
+    dst_path="/usr/local/bin/$bin_name"
+  else
+    dst_path="$HOME/.local/bin/$bin_name"
+  fi
+fi
+
+if [ -e "$dst_path" ] && [ "$force" = false ]; then
+  echo "Warning: '$dst_path' already exists; use --force to replace it." >&2
+  exit 1
+fi
+
+dst_dir="$(dirname "$dst_path")"
+if [ ! -d "$dst_dir" ]; then
+  mkdir -p "$dst_dir"
+fi
+
+cat > "$dst_path" <<WRAPPER
+#!/usr/bin/env bash
+# Wrapper for the flatpak app '$app'.
+exec flatpak run ${app} "\$@"
+WRAPPER
+chmod +x "$dst_path"
+
+echo "Installed '$dst_path' (runs flatpak app '$app')."

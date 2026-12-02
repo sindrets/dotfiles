@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # gfm2pdf - render GitHub-flavoured Markdown to a PDF styled like github.com.
 #
-# Usage: gfm2pdf INPUT.md OUTPUT.pdf [--keep-html] [--page-scale FLOAT]
+# Usage: gfm2pdf INPUT.md OUTPUT [--keep-html] [--page-scale FLOAT]
 #
 # Pipeline:
 #   1. pandoc reads with the `gfm` format (alerts, task lists, strikethrough,
@@ -22,17 +22,22 @@ help_text="$(
   cat <<'EOF'
 gfm2pdf — render GitHub-flavoured Markdown to a PDF styled like github.com.
 
-Usage: gfm2pdf INPUT.md OUTPUT.pdf [OPTIONS]
+Usage: gfm2pdf INPUT.md OUTPUT [OPTIONS]
 
 Arguments:
   INPUT.md      Path to the Markdown file to convert. Relative paths in the
                 document (e.g. images) are resolved against this file's
                 directory, not the current working directory.
-  OUTPUT.pdf    Where to write the PDF. With --keep-html, the intermediate
+  OUTPUT        Where to write the PDF. If OUTPUT is an existing directory,
+                the PDF is written inside it as {OUTPUT}/{INPUT_STEM}.pdf, where
+                INPUT_STEM is the input file's basename with its extension
+                stripped (e.g. foo.md -> foo.pdf). Otherwise OUTPUT is used as
+                the output file path directly. With --keep-html, the intermediate
                 HTML is written next to it with a .html extension.
 
 Options:
-  --keep-html   Also keep the intermediate standalone HTML at OUTPUT.html.
+  --keep-html   Also keep the intermediate standalone HTML next to the PDF
+                (OUTPUT.pdf -> OUTPUT.html).
                 Useful for viewing in a browser; the page follows the
                 system light/dark color scheme.
   --page-scale FLOAT
@@ -103,9 +108,17 @@ done
   usage
 }
 [[ -n $out ]] || {
-  echo "gfm2pdf: missing OUTPUT.pdf" >&2
+  echo "gfm2pdf: missing OUTPUT" >&2
   usage
 }
+
+# If the output argument is an existing directory, write the PDF inside it as
+# {OUTPUT_DIR}/{INPUT_STEM}.pdf
+if [[ -d $out ]]; then
+  in_base="$(basename "$input")"
+  in_stem="${in_base%.*}"
+  out="$out/$in_stem.pdf"
+fi
 
 # GitHub alert styles for the divs pandoc's gfm reader emits: .note / .tip /
 # .important / .warning / .caution (with a .title child). Colors use
@@ -246,6 +259,7 @@ command -v pandoc >/dev/null ||
 # Find an executable chromium binary
 CHROMIUM_BIN=""
 for candidate in chromium \
+  chromium-browser \
   google-chrome-stable \
   google-chrome \
   "/Applications/Chromium.app/Contents/MacOS/Chromium" \

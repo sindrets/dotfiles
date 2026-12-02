@@ -7,7 +7,7 @@ declare -A DEFAULT_FLAGS=(
   [--alias]="AUTO"
   [--port]="11434"
   [--ctx-size]="131072"
-  [--gpu-layers]="999"
+  [--n-gpu-layers]="all"
   [--threads]="8"
   [--parallel]="1"
   [--batch-size]="2048"
@@ -20,8 +20,8 @@ declare -A DEFAULT_FLAGS=(
   [--temp]="0.6"
   [--presence-penalty]="0.0"
   [--repeat-penalty]="1.05"
-  [--n-cpu-moe]="32"
   [--reasoning-preserve]="true"
+  [--no-mmproj-offload]="true"
 )
 
 # more flags:

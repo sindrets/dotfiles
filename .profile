@@ -93,6 +93,8 @@ command -v luarocks &>/dev/null && eval "$(luarocks path)"
 
 unset appendenv prependenv appendpath prependpath
 
+export LD_LIBRARY_PATH="$HOME/.local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
 export XCURSOR_THEME="Vimix-cursors"
 
 # Load profiles from /etc/profile.d

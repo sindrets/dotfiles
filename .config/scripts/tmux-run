@@ -15,6 +15,7 @@ EOF
 }
 
 ATTACH=false
+JUST_PRINT=false
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -24,6 +25,10 @@ while [ $# -gt 0 ]; do
         ;;
     -a | --attach)
         ATTACH=true
+        shift
+        ;;
+    --just-print)
+        JUST_PRINT=true
         shift
         ;;
     -*)
@@ -53,6 +58,11 @@ if [[ $# -gt 0 ]]; then
 fi
 
 SESSION_NAME="tmux-run-${CMD}"
+
+if [[ "$JUST_PRINT" == "true" ]]; then
+  echo tmux new-session -d -s "$SESSION_NAME" "$CMD $CMD_ARGS"
+  exit 0
+fi
 
 if tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
     echo "Error: session '$SESSION_NAME' already exists" >&2
