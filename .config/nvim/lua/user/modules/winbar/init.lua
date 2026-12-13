@@ -430,8 +430,8 @@ function M.init()
   local events = {
     "WinEnter",
     "WinLeave",
+    "OptionSet",
     "BufWinEnter",
-    "BufModifiedSet",
     "BufWritePost",
     "DirChanged",
     "FocusGained",

@@ -49,7 +49,6 @@ return M
 ---   | "BufFilePre"
 ---   | "BufHidden"
 ---   | "BufLeave"
----   | "BufModifiedSet"
 ---   | "BufNew"
 ---   | "BufNewFile"
 ---   | "BufRead"
