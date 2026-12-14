@@ -138,6 +138,7 @@ return function ()
         { "n", "[n", actions.select_prev_commit },
         { "n", "]n", actions.select_next_commit },
         { "n", "<cr>", actions.focus_entry, { desc = "Focus the selected entry" } },
+        { "n", "R", actions.refresh_files },
       },
     }
   })
