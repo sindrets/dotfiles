@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+BIN_NAME="mkdesktop"
+
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+  echo "USAGE: $BIN_NAME <EXECUTABLE> [TARGET]" >&2
+  exit 1
+fi
+
+exe="$1"
+target="${2:-}"
+
+if [[ "$exe" == */* ]]; then
+  if [ ! -e "$exe" ]; then
+    echo "Error: '$exe' does not exist." >&2
+    exit 1
+  fi
+  exec_path="$(realpath "$exe")"
+else
+  resolved="$(command -v "$exe" 2>/dev/null || true)"
+  if [ -z "$resolved" ] && [ -x "./$exe" ]; then
+    resolved="./$exe"
+  fi
+  if [ -z "$resolved" ]; then
+    echo "Error: '$exe' not found." >&2
+    exit 1
+  fi
+  exec_path="$(realpath "$resolved")"
+fi
+
+exe_base="$(basename "$exec_path")"
+
+default_name="$(printf '%s' "$exe_base" \
+  | sed -E 's/\.[^.]*$//' \
+  | tr -- '-_' '  ' \
+  | sed -E 's/(^| )([a-z])/\1\U\2/g')"
+
+default_icon=""
+for name_candidate in "$exe_base" "${exe_base%.*}"; do
+  for dir in \
+    "$HOME/.local/share/icons/hicolor/48x48/apps" \
+    "$HOME/.local/share/icons/hicolor/128x128/apps" \
+    "$HOME/.local/share/icons/hicolor/scalable/apps" \
+    "$HOME/.local/share/pixmaps" \
+    "/usr/share/icons/hicolor/48x48/apps" \
+    "/usr/share/icons/hicolor/128x128/apps" \
+    "/usr/share/icons/hicolor/scalable/apps" \
+    "/usr/share/pixmaps"; do
+    for ext in png svg xpm; do
+      if [ -f "$dir/$name_candidate.$ext" ]; then
+        default_icon="$name_candidate"
+        break 3
+      fi
+    done
+  done
+done
+
+default_terminal="true"
+if [ -f "$exec_path" ] && file -b "$exec_path" | grep -q '^ELF'; then
+  if ldd "$exec_path" 2>/dev/null | grep -Eq 'libX11|libwayland-client|libgtk|libQt[56]'; then
+    default_terminal="false"
+  fi
+fi
+
+prompt() {
+  local label="$1" default="$2" var
+  if [ -n "$default" ]; then
+    read -r -p "$label [$default]: " var
+    printf '%s' "${var:-$default}"
+  else
+    read -r -p "$label: " var
+    printf '%s' "$var"
+  fi
+}
+
+name="$(prompt 'Name' "$default_name")"
+if [ -z "$name" ]; then
+  echo "Error: Name is required." >&2
+  exit 1
+fi
+comment="$(prompt 'Comment' "")"
+icon="$(prompt 'Icon' "$default_icon")"
+terminal="$(prompt 'Terminal (true/false)' "$default_terminal")"
+case "$terminal" in
+  true | false | True | False | TRUE | FALSE) ;;
+  *) echo "Error: Terminal must be true or false." >&2; exit 1 ;;
+esac
+categories="$(prompt 'Categories (semicolon-separated, optional)' "")"
+exec_extra="$(prompt 'Exec arguments (optional)' "")"
+
+slug="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-//;s/-$//')"
+
+if [ -z "$target" ]; then
+  if [ "$(id -u)" = "0" ]; then
+    target="/usr/share/applications/$slug.desktop"
+  else
+    target="$HOME/.local/share/applications/$slug.desktop"
+  fi
+elif [ -d "$target" ]; then
+  target="$target/$slug.desktop"
+fi
+
+escaped_exec="$exec_path"
+if printf '%s' "$escaped_exec" | grep -q -e '[[:space:]"\\$`]' -e "'"; then
+  escaped_exec="\"$(printf '%s' "$escaped_exec" | sed 's/[\\"`$]/\\&/g')\""
+fi
+if [ -n "$exec_extra" ]; then
+  escaped_exec="$escaped_exec $exec_extra"
+fi
+
+mkdir -p "$(dirname "$target")"
+
+{
+  echo "[Desktop Entry]"
+  echo "Type=Application"
+  echo "Name=$name"
+  [ -n "$comment" ] && echo "Comment=$comment"
+  echo "Exec=$escaped_exec"
+  [ -n "$icon" ] && echo "Icon=$icon"
+  echo "Terminal=$terminal"
+  [ -n "$categories" ] && echo "Categories=$categories"
+} > "$target"
+
+chmod 644 "$target"
+echo "Created '$target'."
